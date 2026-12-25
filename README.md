@@ -1,195 +1,143 @@
-# PackGuard
+# PackGuard — Packaged-Food Label Auditor & Nutrition Tracker
 
-## Project metadata
+Live Demo: https://packguard-p6zk.onrender.com
+
+Video Demo: <!-- Add your YouTube demo URL here -->
 
 | Field | Details |
-| --- | --- |
-| Project | PackGuard |
-| Type | Flask web application |
-| Database | SQLite |
-| Main use | Packaged-food label checks, personal nutrition logging, and pantry tracking |
-| Public demo | Not configured |
+|---|---|
+| Project | |
+| Name | |
+| GitHub | |
+| edX | |
+| Location | |
+| Date | |
 
-## Overview
+## Description
 
-PackGuard helps a user review packaged foods and keep a lightweight nutrition and pantry log. Scan a barcode or enter product details manually, inspect a nutrition and ingredient screening, log portions and meals, and track pantry expiry dates. Products not already in the local database can be looked up through Open Food Facts.
+PackGuard is a Flask application for screening packaged-food nutrition labels and tracking food intake and pantry expiry dates. Its deterministic Python audit screens four per-100 g metrics—**Sugar, Sodium, Saturated Fat, and Trans Fat**—and checks ingredient text for configured aliases. The dashboard compares logged intake with WHO adult reference benchmarks based on a 2,000 kcal diet; this is screening guidance, not medical advice or official product certification.
 
-Nutrition results are screening guidance, not medical advice or official product certification. The app compares per-100 g values with its configured thresholds and uses WHO adult reference benchmarks based on a 2,000 kcal diet; they are not personalized clinical recommendations.
-
-## Motivation
-
-Packaged-food labels can be difficult to inspect and compare while shopping or planning everyday meals. I built PackGuard as a CS50x final project to make those labels easier to review and to bring product checks, nutrition logs, and pantry tracking together in one place.
+Products are looked up in **Open Food Facts** when they are not in the local **SQLite** cache. PackGuard uses **Groq** as its primary AI provider and can fall back to **Gemini (`gemini-3.5-flash-lite`)** for label extraction, barcode-image recognition, and swap recommendations when both providers are configured. Numeric and form validation and the core audit calculations are handled in Python rather than delegated to AI.
 
 ## Features
 
-- **Product lookup and entry:** Read a barcode with the camera or upload an image; look up products in the local SQLite database and Open Food Facts, or save product details manually.
-- **Nutrition label assistance:** Upload a label photo for AI-assisted field extraction. Review extracted values before saving.
-- **Product audit:** Screen sugar, sodium, saturated fat, and trans fat, and search ingredient text for seeded ingredient/additive aliases.
-- **Barcode image recovery:** Try multiple browser decoders and image-preprocessing passes, then use an optional server-side vision endpoint if browser decoding fails.
-- **Nutrition and meal logging:** Record packaged-food portions and custom meals; review daily nutrient totals, protein progress, and a seven-day trend.
-- **Pantry expiry tracking:** Track pantry/fridge location, printed expiry, and category-based period-after-opening (PAO) dates.
-- **Healthy swaps:** Browse curated category swaps or request product-specific alternatives, with curated results available when AI is unavailable.
-- **Input validation:** Reject malformed, non-finite, or out-of-range numeric form values and invalid dates with a user-facing validation message.
+- 📷 Scan product barcodes with the camera using `html5-qrcode`, or upload a barcode image.
+- 🔎 Try multiple browser-side barcode decoding and image-preprocessing passes in `static/js/scanner.js` (using `showImage=false`), then send an unreadable image to `/api/scan-barcode-image` for server-side vision recognition.
+- 🏷️ Extract nutrition and ingredient information from label images; Pillow corrects orientation, converts and resizes the image, and prepares it for AI vision.
+- 🔁 Use Groq first and Gemini as a configurable fallback for label scans, barcode-image recognition, and swaps. Audit explanations at `/api/ai-audit-explain/<barcode>` use Groq only.
+- 🧮 Screen sugar, sodium, saturated fat, and trans fat and flag matching ingredient aliases with deterministic Python logic.
+- 🥗 Request product-specific suggestions from `/api/ai-swaps/<barcode>`; curated SQLite category swaps can be returned when AI is unavailable.
+- 📊 Log packaged-food intake and custom meals; view logged nutrition and a seven-day Chart.js trend on the calendar.
+- 🥫 Track pantry and fridge items against printed expiry dates and category/storage-zone period-after-opening (PAO) rules.
+- 🌐 Look up products through Open Food Facts and cache retrieved product data in SQLite.
+- ✅ Validate submitted numeric values as finite numbers and dates as ISO dates.
+- 🧪 Run `smoke_test.py` to exercise Flask routes and validation against an isolated temporary database.
+- 🔐 Configure API keys and application settings with environment variables loaded from `.env` locally or the deployment environment in production.
 
-## Architecture
+## Live Deployment
 
-```mermaid
-flowchart TD
-    Browser["Browser: Flask templates + JavaScript"]
-    Scanner["scanner.js + html5-qrcode"]
-    Flask["Flask routes in app.py"]
-    Helpers["helpers.py"]
-    SQLite[("SQLite: packguard.db")]
-    OFF["Open Food Facts API"]
-    Vision["Groq vision/text APIs"]
-    Gemini["Gemini API (optional fallback)"]
-    SwapJS["ai-swaps.js"]
+Visit [https://packguard-p6zk.onrender.com](https://packguard-p6zk.onrender.com).
 
-    Browser --> Flask
-    Scanner --> Browser
-    SwapJS --> Browser
-    Flask --> Helpers
-    Helpers --> SQLite
-    Helpers --> OFF
-    Flask --> Vision
-    Flask -. configured fallback .-> Gemini
-    Flask --> Browser
-```
+### Deployment Stack
 
-`app.py` serves the pages, validates form submissions, and exposes the JSON endpoints. `helpers.py` handles database connections, product lookup and caching, product normalization, audits, and expiry calculations. `schema.sql` defines and seeds the SQLite schema. Server-rendered HTML templates provide the pages, with JavaScript for barcode scanning and swap requests.
+- **Platform:** Render
+- **Web framework:** Flask
+- **Production server:** Gunicorn
+- **Database:** SQLite
+- **Environment:** Render environment variables
 
-## Project structure
+### Production Notes
+
+- `.gitignore` excludes local environment files, virtual environments, Python cache files, and the local `packguard.db`.
+- Render installs Python dependencies from `requirements.txt`.
+- `Procfile` starts the web process with `gunicorn app:app`.
+- Render's Free web service can spin down after inactivity, so the first request after idle time may be delayed. Its filesystem is ephemeral; SQLite data can be reset when the service restarts or is redeployed. `PACKGUARD_DB_PATH` selects the database path, but durable storage requires a persistent disk configured for the service.
+
+## Project Structure
 
 ```text
-.
-├── .env                         # Local settings; create from .env.example
-├── .env.example                 # Environment variable names and Groq defaults
-├── .gitignore
-├── Procfile                     # gunicorn app:app
-├── README.md
-├── app.py                       # Flask app, routes, validation, AI integrations
-├── helpers.py                   # SQLite, Open Food Facts, audits, expiry logic
-├── packguard.db                 # Default local SQLite database
+packguard/
+├── app.py
+├── helpers.py
+├── schema.sql
+├── smoke_test.py
 ├── requirements.txt
-├── schema.sql                   # Tables, reference data, and curated swaps
-├── smoke_test.py                # Isolated Flask test-client smoke checks
-├── static/
-│   ├── css/
-│   │   └── style.css
-│   └── js/
-│       ├── ai-swaps.js
-│       └── scanner.js
-└── templates/
-    ├── audit.html
-    ├── calendar.html
-    ├── index.html
-    ├── layout.html
-    ├── new_product.html
-    ├── pantry.html
-    ├── scan.html
-    └── swaps.html
+├── Procfile
+├── .env.example
+├── .gitignore
+├── README.md
+├── templates/
+│   ├── layout.html
+│   ├── index.html
+│   ├── scan.html
+│   ├── audit.html
+│   ├── new_product.html
+│   ├── pantry.html
+│   ├── swaps.html
+│   └── calendar.html
+└── static/
+    ├── css/
+    │   └── style.css
+    └── js/
+        ├── scanner.js
+        └── ai-swaps.js
 ```
 
-The local `.env` and `packguard.db` are machine-specific. The database defaults to `packguard.db` in the project directory; set `PACKGUARD_DB_PATH` to use a different file.
+## System Architecture
 
-## Tech stack
+```text
+                         +------------------------------+
+                         | Browser                      |
+                         | Flask pages + scanner.js     |
+                         +--------------+---------------+
+                                        | HTTP / multipart
+                                        v
+                         +------------------------------+
+                         | Flask application (app.py)   |
+                         | routes, input validation,    |
+                         | deterministic audit logic    |
+                         +-------+-----------+----------+
+                                 |           |
+                         product lookup   image / AI routes
+                                 |           |
+                 +---------------v--+    +---v------------------+
+                 | SQLite           |    | Pillow image prep    |
+                 | local product    |    +---+------------------+
+                 | cache, logs,     |        |
+                 | rules, swaps     |        v
+                 +-------+----------+    +----------------------+
+                         | cache miss    | Groq primary         |
+                         v               | Gemini fallback      |
+                 +-----------------+     | when configured      |
+                 | Open Food Facts |     +----------------------+
+                 | product API     |
+                 +-------+---------+
+                         | retrieved product
+                         +---------------> SQLite cache
 
-- **Backend:** Python, Flask
-- **Data:** SQLite, `requests`, Open Food Facts API
-- **Images:** Pillow for orientation correction, RGB conversion, resizing, and JPEG normalization
-- **AI providers:** Groq (`groq`) and optional Gemini (`google-genai`)
-- **Configuration / server:** `python-dotenv`, Gunicorn
-- **Frontend:** Jinja templates, HTML, CSS, and vanilla JavaScript
-- **Browser libraries:** html5-qrcode for barcode decoding, Chart.js for the calendar chart, and Lucide icons; these are loaded by the templates from CDNs
-
-Python dependencies are listed in `requirements.txt`.
-
-## Local setup
-
-Run commands from the project root. Python 3.10 or newer is recommended.
-
-### Windows PowerShell
-
-```powershell
-py -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-Copy-Item .env.example .env
+       Audit explanations: Groq only
+       AI swap failure/unavailable: curated category swaps from SQLite
+       Logged intake ---> SQLite ---> Calendar page / Chart.js trend
 ```
 
-### macOS or Linux
+## API Response Schema Examples
 
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-cp .env.example .env
-```
-
-Edit `.env`:
-
-```dotenv
-GROQ_API_KEY=your_groq_api_key
-FLASK_SECRET_KEY=replace_with_a_long_random_secret
-GROQ_TEXT_MODEL=llama-3.3-70b-versatile
-PACKGUARD_DB_PATH=
-# GEMINI_API_KEY=your_gemini_api_key
-# GEMINI_VISION_MODEL=gemini-3.5-flash-lite
-```
-
-`GROQ_API_KEY` enables Groq-backed AI features. Gemini is optional: add `GEMINI_API_KEY` to `.env` to enable it as a fallback for label scanning, server-side barcode image recognition, and AI swaps. Its model defaults to `gemini-3.5-flash-lite`; optionally override that with `GEMINI_VISION_MODEL`. The AI audit explanation endpoint currently uses Groq and requires `GROQ_API_KEY`.
-
-Set `PACKGUARD_DB_PATH` to a database file path to keep the SQLite database somewhere other than the project-root `packguard.db`. Leave it empty to use the default. The parent directory of a custom path must already exist. `python-dotenv` loads `.env` without overriding environment variables already set by the shell.
-
-Set `FLASK_SECRET_KEY` to a private random value. The code has a development fallback, which should not be used for a deployed application.
-
-Start the app:
-
-```powershell
-.\.venv\Scripts\python.exe app.py
-```
-
-Or, with the virtual environment activated:
-
-```bash
-python app.py
-```
-
-Then open `http://127.0.0.1:5000`.
-
-## Main pages
-
-| Route | Purpose |
-| --- | --- |
-| `/` | Daily dashboard, nutrient totals, protein progress, recent packaged logs, and approaching pantry expiry |
-| `/scan` | Camera, barcode image upload, and manual barcode entry |
-| `/audit/<barcode>` | Product audit, portion logging, pantry options, AI explanation, and product-specific swaps |
-| `/product/new` | Manual product entry and label-image autofill |
-| `/pantry` | Pantry and fridge items with open/finish actions |
-| `/swaps` | Curated category swaps, category filter, and latest scanned product swaps |
-| `/calendar` | Date-based meal and packaged-food logs, protein goal, and seven-day chart |
-
-## JSON API
-
-The examples below show the response shapes produced by the Flask routes. Error responses include an `error` field; AI/image endpoints also include `success: false`.
+The examples below show successful responses. Routes can also return an error object with an appropriate non-2xx status.
 
 ### `POST /api/scan-barcode-image`
 
-Upload multipart form data using the field name `barcode_image`. The uploaded image is normalized with Pillow before the configured vision provider is asked to read the barcode.
-
-Successful response:
+Send a multipart form upload using the `barcode_image` field. A successful response is:
 
 ```json
 {
   "success": true,
-  "barcode": "0123456789012"
+  "barcode": "8901234567890"
 }
 ```
 
-The endpoint accepts only digit strings with 8, 12, 13, or 14 digits. It returns `400` for a missing, empty, or unsupported image, `413` for an upload larger than 12 MB, `503` if neither provider is configured, and `502` if all configured providers fail or return an invalid barcode.
-
 ### `POST /api/ai-scan-label`
 
-Upload a label image as multipart form data using `label_image`. A successful response contains the extracted product fields and `success: true`, for example:
+Send a multipart form upload using the `label_image` field. Extracted fields are returned with `success`:
 
 ```json
 {
@@ -201,18 +149,16 @@ Upload a label image as multipart form data using `label_image`. A successful re
   "serving_size_g": 30.0,
   "protein_100g": 6.0,
   "sugar_100g": 12.0,
-  "sodium_mg_100g": 250.0,
-  "sat_fat_100g": 2.0,
+  "sodium_mg_100g": 450.0,
+  "sat_fat_100g": 3.0,
   "trans_fat_100g": 0.0,
-  "ingredients_text": "Example ingredients"
+  "ingredients_text": "example ingredients"
 }
 ```
 
-Images, including WebP uploads, are EXIF-corrected, converted to RGB, resized so neither dimension exceeds 1,600 pixels, and encoded as JPEG for the vision request. The upload limit is 12 MB. Provider errors are returned as sanitized, actionable error text.
-
 ### `GET /api/ai-swaps/<barcode>`
 
-Returns exactly three validated alternatives when results are available. Groq is tried first and Gemini is tried if configured and Groq fails. If AI is unavailable or fails, category-matched curated swaps are returned when present.
+An AI response identifies its source and returns three validated swap entries:
 
 ```json
 {
@@ -220,91 +166,160 @@ Returns exactly three validated alternatives when results are available. Groq is
   "source": "ai",
   "swaps": [
     {
-      "name": "Roasted unsalted chana",
+      "name": "Example alternative 1",
       "category": "snacks",
-      "why_healthier": "A roasted option with protein and fiber.",
-      "comparison_note": "Likely lower in sodium than the scanned product."
+      "why_healthier": "A suitable alternative for this category.",
+      "comparison_note": "Compare the nutrition information on the package."
     },
     {
-      "name": "Dry-roasted makhana",
+      "name": "Example alternative 2",
       "category": "snacks",
-      "why_healthier": "A lighter crunchy alternative.",
-      "comparison_note": "A category-matched alternative to the scanned snack."
+      "why_healthier": "A suitable alternative for this category.",
+      "comparison_note": "Compare the nutrition information on the package."
     },
     {
-      "name": "Fresh seasonal fruit",
+      "name": "Example alternative 3",
       "category": "snacks",
-      "why_healthier": "Provides whole-food fiber.",
-      "comparison_note": "An everyday option instead of another packaged snack."
+      "why_healthier": "A suitable alternative for this category.",
+      "comparison_note": "Compare the nutrition information on the package."
     }
   ]
 }
 ```
 
-`source` is either `"ai"` or `"curated"`. Curated responses may also include a `notice`. Invalid barcodes return `400`; unknown products return `404`; missing providers with no matching curated swaps return `503`; and provider failures without a curated fallback return `502`.
+When AI swaps are unavailable and curated swaps exist, the response uses `"source": "curated"` and may include a `notice`.
 
 ### `GET /api/ai-audit-explain/<barcode>`
 
-Returns a text explanation and uses the product's normalized nutrition facts plus today's packaged and custom-food logs:
+This route uses Groq for a product explanation:
 
 ```json
 {
   "success": true,
-  "explanation": "Example audit explanation."
+  "explanation": "Markdown-formatted product audit explanation."
 }
 ```
 
-This route currently requires Groq. It returns `400` for an invalid barcode, `404` when the product cannot be found, `503` when `GROQ_API_KEY` is not configured, and `502` on provider failure.
-
 ### `GET /api/lookup/<barcode>`
 
-Looks up a local or Open Food Facts product:
+A successful lookup returns the product record:
 
 ```json
 {
   "found": true,
   "product": {
-    "barcode": "0123456789012",
+    "barcode": "8901234567890",
     "name": "Example product",
+    "brand": "Example brand",
     "category": "snacks",
+    "pack_weight_g": 100.0,
+    "serving_size_g": 30.0,
+    "protein_100g": 6.0,
+    "calories_100g": 250.0,
     "sugar_100g": 12.0,
-    "sodium_mg_100g": 250.0
+    "sodium_mg_100g": 450.0,
+    "sat_fat_100g": 3.0,
+    "trans_fat_100g": 0.0,
+    "ingredients_text": "example ingredients"
   }
 }
 ```
 
-The full product object includes its available product and nutrition fields. A miss returns `{"found": false}` with status `404`.
+## Main Pages
 
-## Design decisions
+| Route | Page |
+|---|---|
+| `/` | Dashboard with logged intake, daily benchmarks, and pantry reminders |
+| `/scan` | Camera, barcode-image, and manual barcode scanning |
+| `/audit/<barcode>` | Product screening, intake logging, and pantry options |
+| `/product/new` | Add or update a product manually, with label-image autofill |
+| `/pantry` | Pantry and fridge items and effective expiry dates |
+| `/swaps` | Curated healthy swaps |
+| `/calendar` | Intake history and seven-day nutrition trend |
 
-- **Groq primary, Gemini fallback:** Label-image extraction, server-side barcode image recognition, and product-specific swaps try Groq first when configured, then Gemini if configured and the Groq call or response fails. Gemini uses `google-genai` and defaults to `gemini-3.5-flash-lite` (`GEMINI_VISION_MODEL` can override it). The AI audit explanation route is Groq-only.
-- **Resilient barcode upload:** `scanner.js` tries the original image, padded/trimmed and thresholded canvas PNGs, a bars-only crop, `BarcodeDetector` when available, and an upscaled PNG. Each `html5-qrcode` file pass uses `showImage=false`; the page keeps one uploaded-image preview during decoding. If browser passes fail, it posts the original file to `/api/scan-barcode-image`.
-- **Constrained image payloads:** Pillow handles WebP and other supported formats consistently, corrects EXIF orientation, converts to RGB, caps image dimensions, and emits JPEG. Uploads are limited to 12 MB.
-- **Validated AI swaps with a local fallback:** AI output must be JSON with exactly three swap objects and the expected fields/categories. The app uses locally seeded category swaps when AI cannot provide a valid response, so the feature remains useful without credentials.
-- **Local-first data:** SQLite stores products, intake logs, profile settings, pantry records, curated swaps, and reference rules. Open Food Facts is consulted for a barcode not found locally; successfully retrieved products are cached.
-- **Explicit form validation:** Numeric form inputs are parsed as finite values and checked against field-specific bounds; dates are parsed as ISO dates. Invalid form submissions return to the relevant page with a validation message instead of proceeding with malformed values.
+## Tech Stack
 
-## Limitations & Future Work
+| Area | Technologies |
+|---|---|
+| Backend | Python 3, Flask |
+| Database | SQLite |
+| Production server | Gunicorn |
+| Image handling | Pillow |
+| AI providers | Groq, Google Gemini |
+| Product data | Open Food Facts API |
+| Templates and styling | HTML, CSS, Jinja2 |
+| Browser libraries | `html5-qrcode`, Chart.js, Lucide, JavaScript |
+| Hosting | Render |
 
-- On Render, SQLite data on an ephemeral disk can be lost when the service restarts or redeploys. Attach a persistent disk and set `PACKGUARD_DB_PATH` to its mounted database path to retain it.
-- `/api/ai-audit-explain/<barcode>` currently uses Groq only; adding Gemini fallback would make this explanation available when Groq is not configured or unavailable.
+## How to Run Locally
 
-## Testing
+### 1. Clone the repository
 
-Run the smoke checks from the project root:
-
-```powershell
-.\.venv\Scripts\python.exe smoke_test.py
+```bash
+git clone https://github.com/Rishabh-2007/PackGuard.git
+cd PackGuard
 ```
 
-Or:
+### 2. Create and configure `.env`
+
+Copy `.env.example` to `.env`, then set your Groq API key and a secret key:
+
+```dotenv
+GROQ_API_KEY=your_groq_api_key
+FLASK_SECRET_KEY=replace_with_a_random_secret
+GROQ_TEXT_MODEL=llama-3.3-70b-versatile
+PACKGUARD_DB_PATH=
+# Optional Gemini fallback:
+# GEMINI_API_KEY=your_gemini_api_key
+# GEMINI_VISION_MODEL=gemini-3.5-flash-lite
+```
+
+`GROQ_API_KEY` enables Groq-backed features; configure `GEMINI_API_KEY` as well to enable Gemini fallback. Leave `PACKGUARD_DB_PATH` empty to use the default `packguard.db` in the project directory.
+
+### 3. Install dependencies and start the app
+
+**Windows PowerShell**
+
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python app.py
+```
+
+**macOS / Linux**
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python app.py
+```
+
+Open `http://127.0.0.1:5000` in a browser. To run the smoke checks from another terminal with the project environment active:
 
 ```bash
 python smoke_test.py
 ```
 
-`smoke_test.py` sets `PACKGUARD_DB_PATH` to a temporary database path **before importing the Flask app**. It checks the main page routes, malformed form values and successful form submissions, barcode digit validation, and representative AI `400`/`502`/`503` and fallback responses. Provider calls are mocked; the script does not require live AI credentials. The temporary database is removed when the test exits, leaving the normal local `packguard.db` untouched.
+## Design Decisions
 
-## Deployment note
+- **Groq with Gemini fallback:** Keep Groq as the first configured provider and use Gemini when Groq is unavailable or fails for supported vision and swap tasks. Audit explanations intentionally use Groq only.
+- **Multi-pass barcode decoding:** Try browser decoders and image-preprocessing variants before server-side vision recognition; `scanner.js` passes `showImage=false` to `html5-qrcode` file scans.
+- **Strict validation around AI and forms:** Parse AI outputs into expected structures where applicable, validate finite numeric form values and ISO dates, and calculate the core four-metric screening in Python.
+- **Local-first product lookup:** Check SQLite before requesting an unknown product from Open Food Facts, then cache a successful lookup locally.
 
-The repository includes a `Procfile` declaring `gunicorn app:app`, but no live deployment URL or public demo is configured.
+## Limitations & Future Work
+
+- SQLite on Render's ephemeral filesystem does not provide durable production storage; data can be lost when the service restarts or is redeployed. Configure persistent storage and point `PACKGUARD_DB_PATH` to its mounted path when durable data is needed.
+- `/api/ai-audit-explain/<barcode>` is Groq-only and does not fall back to Gemini.
+
+## Motivation
+
+PackGuard brings packaged-food label screening, nutrition logging, and pantry expiry tracking into one place. It pairs an explainable Python screening process with optional AI-assisted label extraction and recommendations, while keeping product lookup and application records in SQLite.
+
+## CS50x Final Project
+
+PackGuard is the CS50x Final Project by Rishabh Upadhyay.
+
+“This was CS50!”
