@@ -2,7 +2,7 @@
 
 Live Demo: https://packguard-p6zk.onrender.com
 
-Video Demo: <!-- Add your YouTube demo URL here -->
+Video Demo: <https://youtu.be/rpA6F6nJbog>
 
 | Field | Details |
 |---|---|
