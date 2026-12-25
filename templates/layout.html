@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>{% block title %}PackGuard — Packaged Food Auditor{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  {% set ep = request.endpoint or '' %}
+  <div class="app-shell">
+    <!-- Desktop Sidebar -->
+    <aside class="sidebar">
+      <a class="brand" href="{{ url_for('index') }}">
+        <span class="brand-mark" aria-hidden="true">
+          <i data-lucide="shield-check"></i>
+        </span>
+        <span>PackGuard</span>
+      </a>
+
+      <nav class="side-nav" aria-label="Primary">
+        <a href="{{ url_for('index') }}" class="nav-item {% if ep == 'index' %}active{% endif %}">
+          <i data-lucide="layout-dashboard"></i><span>Dashboard</span>
+        </a>
+        <a href="{{ url_for('scan') }}" class="nav-item {% if ep in ['scan', 'audit', 'new_product'] %}active{% endif %}">
+          <i data-lucide="scan-barcode"></i><span>Scan Pack</span>
+        </a>
+        <a href="{{ url_for('pantry') }}" class="nav-item {% if ep == 'pantry' %}active{% endif %}">
+          <i data-lucide="refrigerator"></i><span>Pantry &amp; Expiry</span>
+        </a>
+        <a href="{{ url_for('swaps') }}" class="nav-item {% if ep == 'swaps' %}active{% endif %}">
+          <i data-lucide="arrow-left-right"></i><span>Healthy Swaps</span>
+        </a>
+        <a href="{{ url_for('calendar_view') }}" class="nav-item {% if ep == 'calendar_view' %}active{% endif %}">
+            <i data-lucide="calendar-days"></i><span>Calendar</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="who-note">
+          <i data-lucide="info"></i>
+          <span>Uses WHO 2,000 kcal adult reference thresholds, not official brand certification.</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <div class="main-area">
+      <header class="mobile-header">
+        <a class="brand" href="{{ url_for('index') }}">
+          <span class="brand-mark" aria-hidden="true"><i data-lucide="shield-check"></i></span>
+          <span>PackGuard</span>
+        </a>
+        <a class="btn btn-sm" href="{{ url_for('scan') }}">
+          <i data-lucide="scan-barcode"></i><span>Scan</span>
+        </a>
+      </header>
+
+      <main class="container">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            <div class="flashes">
+              {% for category, message in messages %}
+                <div class="flash flash-{{ category }}">
+                  <i data-lucide="{% if category == 'success' %}check-circle-2{% elif category == 'error' %}alert-circle{% else %}info{% endif %}"></i>
+                  <span>{{ message }}</span>
+                </div>
+              {% endfor %}
+            </div>
+          {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+
+  <!-- Mobile Bottom Nav -->
+  <nav class="bottom-nav" aria-label="Mobile navigation">
+    <a href="{{ url_for('index') }}" class="{% if ep == 'index' %}active{% endif %}">
+      <i data-lucide="layout-dashboard"></i><span>Home</span>
+    </a>
+    <a href="{{ url_for('scan') }}" class="{% if ep in ['scan', 'audit', 'new_product'] %}active{% endif %}">
+      <i data-lucide="scan-barcode"></i><span>Scan</span>
+    </a>
+    <a href="{{ url_for('pantry') }}" class="{% if ep == 'pantry' %}active{% endif %}">
+      <i data-lucide="refrigerator"></i><span>Pantry</span>
+    </a>
+    <a href="{{ url_for('swaps') }}" class="{% if ep == 'swaps' %}active{% endif %}">
+      <i data-lucide="arrow-left-right"></i><span>Swaps</span>
+    </a>
+    <a href="{{ url_for('calendar_view') }}" class="nav-item {% if ep == 'calendar_view' %}active{% endif %}">
+        <i data-lucide="calendar-days"></i><span>Calendar</span>
+    </a>
+  </nav>
+
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>lucide.createIcons();</script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

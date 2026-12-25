@@ -1,0 +1,47 @@
+{% extends "layout.html" %}
+{% block title %}Pantry &amp; Decay — PackGuard{% endblock %}
+{% block content %}
+  <section class="card">
+    <div class="row-between">
+      <div>
+        <h1>Pantry &amp; Period-After-Opening Tracker</h1>
+        <p class="muted">Sorted by soonest effective expiry. Opening a pack overrides printed dates with PAO rules.</p>
+      </div>
+      <a class="btn" href="{{ url_for('scan') }}">Add Item</a>
+    </div>
+
+    {% if items %}
+      <ul class="list" style="margin-top: 1rem;">
+        {% for item in items %}
+          <li class="row-between" style="flex-wrap: wrap; gap: 0.75rem;">
+            <div>
+              <strong>{{ item.name }}</strong>
+              <span class="badge">{{ item.status }}</span>
+              <div class="muted">
+                {{ item.storage_zone }} · Printed: {{ item.printed_expiry }}
+                {% if item.opened_date %} · Opened: {{ item.opened_date }}{% endif %}
+                · Effective: <strong>{{ item.effective_expiry }}</strong>
+              </div>
+            </div>
+
+            <div class="row-gap">
+              <span class="badge {% if item.days_left <= 3 %}danger{% elif item.days_left <= 7 %}warn{% else %}ok{% endif %}">
+                {{ item.days_left }}d left
+              </span>
+              {% if item.status == 'sealed' %}
+                <form action="{{ url_for('pantry_mark_opened', item_id=item.id) }}" method="post">
+                  <button type="submit" class="btn btn-secondary">Mark Opened Today</button>
+                </form>
+              {% endif %}
+              <form action="{{ url_for('pantry_mark_finished', item_id=item.id) }}" method="post">
+                <button type="submit" class="btn btn-secondary">Finish</button>
+              </form>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="muted" style="margin-top: 0.75rem;">Your pantry is empty. Scan a product to track sealed or opened items.</p>
+    {% endif %}
+  </section>
+{% endblock %}

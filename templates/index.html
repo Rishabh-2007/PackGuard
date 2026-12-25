@@ -1,0 +1,188 @@
+{% extends "layout.html" %}
+{% block title %}Dashboard — PackGuard{% endblock %}
+{% block content %}
+  <!-- Page Header -->
+  <div class="page-head">
+    <div>
+      <h1>Daily Nutrition &amp; Pantry</h1>
+      <p class="muted">{{ today_str }} · WHO adult daily reference benchmarks (2,000 kcal baseline)</p>
+    </div>
+    <div class="head-actions">
+      <a class="btn btn-secondary" href="{{ url_for('new_product') }}">
+        <i data-lucide="plus"></i><span>Add Label</span>
+      </a>
+      <a class="btn" href="{{ url_for('scan') }}">
+        <i data-lucide="scan-barcode"></i><span>Scan Pack</span>
+      </a>
+    </div>
+  </div>
+
+  <!-- Today's Protein Progress Banner -->
+  <section class="card">
+    <div class="row-between">
+      <div>
+        <h2>Daily Protein Goal</h2>
+        <p class="muted">
+          {{ protein_total }}g / {{ profile.daily_protein_target_g }}g target
+          ({{ profile.weight_kg }} kg × {{ profile.activity_factor }} g/kg)
+        </p>
+      </div>
+      <div class="row-gap">
+        {% if protein_done %}
+          <span class="badge ok">Completed</span>
+        {% else %}
+          <span class="badge warn">{{ protein_remaining }}g remaining</span>
+        {% endif %}
+        <a class="link-subtle" href="{{ url_for('calendar_view') }}">Calendar &amp; Log</a>
+      </div>
+    </div>
+    <div class="bar" style="margin-top: 0.75rem; height: 10px;">
+      <div class="fill {% if protein_done %}ok{% else %}warn{% endif %}" style="width: {{ [protein_pct, 100]|min }}%"></div>
+    </div>
+  </section>
+
+  <!-- 4-Column KPI Bento Row -->
+  <section class="kpi-grid">
+    <article class="kpi-card">
+      <div class="kpi-top">
+        <span class="kpi-label">Free Sugar</span>
+        <span class="kpi-icon sugar"><i data-lucide="candy"></i></span>
+      </div>
+      <div class="kpi-value">{{ totals.sugar_g|round(1) }}<span class="unit">g</span></div>
+      <div class="kpi-meta">
+        <span>of {{ limits.sugar_g|int }}g limit</span>
+        <span class="pct {% if percentages.sugar > 100 %}danger{% elif percentages.sugar > 70 %}warn{% else %}ok{% endif %}">{{ percentages.sugar }}%</span>
+      </div>
+      <div class="bar"><div class="fill {% if percentages.sugar > 100 %}danger{% elif percentages.sugar > 70 %}warn{% else %}ok{% endif %}" style="width: {{ [percentages.sugar, 100]|min }}%"></div></div>
+    </article>
+
+    <article class="kpi-card">
+      <div class="kpi-top">
+        <span class="kpi-label">Sodium</span>
+        <span class="kpi-icon sodium"><i data-lucide="droplets"></i></span>
+      </div>
+      <div class="kpi-value">{{ totals.sodium_mg|round(0)|int }}<span class="unit">mg</span></div>
+      <div class="kpi-meta">
+        <span>of {{ limits.sodium_mg|int }}mg limit</span>
+        <span class="pct {% if percentages.sodium > 100 %}danger{% elif percentages.sodium > 70 %}warn{% else %}ok{% endif %}">{{ percentages.sodium }}%</span>
+      </div>
+      <div class="bar"><div class="fill {% if percentages.sodium > 100 %}danger{% elif percentages.sodium > 70 %}warn{% else %}ok{% endif %}" style="width: {{ [percentages.sodium, 100]|min }}%"></div></div>
+    </article>
+
+    <article class="kpi-card">
+      <div class="kpi-top">
+        <span class="kpi-label">Saturated Fat</span>
+        <span class="kpi-icon fat"><i data-lucide="flame"></i></span>
+      </div>
+      <div class="kpi-value">{{ totals.sat_fat_g|round(1) }}<span class="unit">g</span></div>
+      <div class="kpi-meta">
+        <span>of {{ limits.sat_fat_g|int }}g limit</span>
+        <span class="pct {% if percentages.sat_fat > 100 %}danger{% elif percentages.sat_fat > 70 %}warn{% else %}ok{% endif %}">{{ percentages.sat_fat }}%</span>
+      </div>
+      <div class="bar"><div class="fill {% if percentages.sat_fat > 100 %}danger{% elif percentages.sat_fat > 70 %}warn{% else %}ok{% endif %}" style="width: {{ [percentages.sat_fat, 100]|min }}%"></div></div>
+    </article>
+
+    <article class="kpi-card">
+      <div class="kpi-top">
+        <span class="kpi-label">Trans Fat</span>
+        <span class="kpi-icon trans"><i data-lucide="shield-alert"></i></span>
+      </div>
+      <div class="kpi-value">{{ totals.trans_fat_g|round(2) }}<span class="unit">g</span></div>
+      <div class="kpi-meta">
+        <span>of {{ limits.trans_fat_g }}g limit</span>
+        <span class="pct {% if percentages.trans_fat > 100 %}danger{% elif percentages.trans_fat > 70 %}warn{% else %}ok{% endif %}">{{ percentages.trans_fat }}%</span>
+      </div>
+      <div class="bar"><div class="fill {% if percentages.trans_fat > 100 %}danger{% elif percentages.trans_fat > 70 %}warn{% else %}ok{% endif %}" style="width: {{ [percentages.trans_fat, 100]|min }}%"></div></div>
+    </article>
+  </section>
+
+  <!-- Asymmetric Bento Lower Grid -->
+  <section class="bento-lower">
+    <div class="card">
+      <div class="card-head">
+        <div class="row-gap">
+          <i data-lucide="utensils" class="head-icon"></i>
+          <h2>Today's Logged Portions</h2>
+        </div>
+        <a class="link-subtle" href="{{ url_for('scan') }}">+ Log pack</a>
+      </div>
+
+      {% if recent_logs %}
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Product</th>
+                <th class="num">Portion (g)</th>
+                <th class="num">Protein</th>
+                <th class="num">Sugar</th>
+                <th class="num">Sodium</th>
+                <th class="num">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for log in recent_logs %}
+                <tr>
+                  <td><a class="item-link" href="{{ url_for('audit', barcode=log.barcode) }}">{{ log.name }}</a></td>
+                  <td class="num">
+                    <form action="{{ url_for('edit_pack_log', log_id=log.id) }}" method="post" class="row-gap" style="justify-content: flex-end; flex-wrap: nowrap;">
+                      <input type="number" step="1" min="1" name="grams_consumed" value="{{ log.grams_consumed|round(0)|int }}" style="width: 72px; min-height: 32px; padding: 0.25rem 0.45rem;">
+                      <button type="submit" class="btn btn-secondary btn-sm">Save</button>
+                    </form>
+                  </td>
+                  <td class="num">{{ log.protein_g }}g</td>
+                  <td class="num">{{ log.sugar_g }}g</td>
+                  <td class="num">{{ log.sodium_mg }}mg</td>
+                  <td class="num">
+                    <form action="{{ url_for('delete_pack_log', log_id=log.id) }}" method="post">
+                      <button type="submit" class="btn btn-secondary btn-sm">Delete</button>
+                    </form>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="empty-state">
+          <span class="empty-icon"><i data-lucide="package-search"></i></span>
+          <p class="empty-title">No packaged items logged today</p>
+          <p class="muted">Scan a barcode or enter a label manually to see your cumulative WHO intake.</p>
+          <a class="btn btn-sm" href="{{ url_for('scan') }}">Scan your first item</a>
+        </div>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div class="row-gap">
+          <i data-lucide="clock-alert" class="head-icon warn-text"></i>
+          <h2>Expiring Soon</h2>
+        </div>
+        <a class="link-subtle" href="{{ url_for('pantry') }}">Full Pantry</a>
+      </div>
+
+      {% if expiring_soon %}
+        <ul class="expiry-list">
+          {% for item in expiring_soon %}
+            <li class="expiry-item">
+              <div>
+                <div class="expiry-name">{{ item.name }}</div>
+                <div class="muted">{{ item.status|capitalize }} · {{ item.storage_zone|capitalize }}</div>
+              </div>
+              <span class="badge {% if item.days_left <= 1 %}danger{% else %}warn{% endif %}">
+                {% if item.days_left <= 0 %}Today{% else %}{{ item.days_left }}d left{% endif %}
+              </span>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <div class="empty-state compact">
+          <span class="empty-icon ok-bg"><i data-lucide="check-circle-2"></i></span>
+          <p class="empty-title">Pantry looks fresh</p>
+          <p class="muted">No opened or sealed items expiring within 3 days.</p>
+        </div>
+      {% endif %}
+    </div>
+  </section>
+{% endblock %}

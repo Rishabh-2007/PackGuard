@@ -1,0 +1,185 @@
+{% extends "layout.html" %}
+{% block title %}Add Product — PackGuard{% endblock %}
+{% block content %}
+  <div class="page-head">
+    <div>
+      <h1>Add Packaged Item Manually</h1>
+      <p class="muted">Enter nutrition details from the back of the pack, or upload a label photo for AI autofill.</p>
+    </div>
+    <div class="head-actions">
+      <a class="btn btn-secondary" href="{{ url_for('scan') }}">
+        <i data-lucide="arrow-left"></i><span>Back to Scan</span>
+      </a>
+    </div>
+  </div>
+
+  <!-- AI Vision Label Autofill -->
+  <section class="card" style="margin-bottom: 1rem;">
+    <div class="row-between" style="gap: 1rem; flex-wrap: wrap;">
+      <div>
+        <h2 style="margin: 0;">Autofill From Label Photo</h2>
+        <p class="muted" style="margin: 0.25rem 0 0;">Upload a clear photo of the nutrition table &amp; ingredients list; review before saving.</p>
+      </div>
+      <div class="row-gap">
+        <label class="btn btn-secondary" style="margin: 0; cursor: pointer;">
+          <i data-lucide="sparkles"></i><span>AI Scan Photo</span>
+          <input type="file" id="ai-label-input" accept="image/*" style="display: none;">
+        </label>
+      </div>
+    </div>
+    <p id="ai-scan-status" class="muted" style="margin: 0.6rem 0 0;"></p>
+  </section>
+
+  <section class="card">
+    <form method="post" class="stack" style="margin-top: 0;">
+      <div class="nut-grid">
+        <label>
+          Barcode *
+          <input type="text" name="barcode" value="{{ barcode }}" placeholder="e.g. 8901058851234" required>
+        </label>
+        <label>
+          Product Name *
+          <input type="text" name="name" placeholder="e.g. Masala Chips" required>
+        </label>
+      </div>
+
+      <div class="nut-grid">
+        <label>
+          Brand
+          <input type="text" name="brand" value="Custom" placeholder="e.g. Haldiram's">
+        </label>
+        <label>
+          Category
+          <select name="category">
+            <option value="snacks">Snacks</option>
+            <option value="chips">Chips / Namkeen</option>
+            <option value="biscuits">Biscuits / Cookies</option>
+            <option value="beverage">Beverage</option>
+            <option value="dairy">Dairy</option>
+            <option value="sauce">Sauce / Condiments</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="nut-grid">
+        <label>
+          Pack Weight (g)
+          <input type="number" step="1" min="1" name="pack_weight_g" value="100">
+        </label>
+        <label>
+          Serving Size (g)
+          <input type="number" step="1" min="1" name="serving_size_g" value="30">
+        </label>
+      </div>
+
+      <div class="nut-grid">
+        <label>
+          Sugar / 100g (g)
+          <input type="number" step="0.1" min="0" name="sugar_100g" value="0">
+        </label>
+        <label>
+          Sodium / 100g (mg)
+          <input type="number" step="1" min="0" name="sodium_mg_100g" value="0">
+        </label>
+        <label>
+          Saturated Fat / 100g (g)
+          <input type="number" step="0.1" min="0" name="sat_fat_100g" value="0">
+        </label>
+        <label>
+          Trans Fat / 100g (g)
+          <input type="number" step="0.1" min="0" name="trans_fat_100g" value="0">
+        </label>
+        <label>
+          Protein / 100g (g)
+          <input type="number" step="0.1" min="0" name="protein_100g" value="0">
+        </label>
+      </div>
+
+      <label>
+        Ingredients Text
+        <textarea name="ingredients_text" rows="3" placeholder="Paste or type ingredients from the label (e.g. Refined wheat flour, palm oil, invert syrup...)"></textarea>
+      </label>
+
+      <div class="row-gap" style="justify-content: flex-end;">
+        <a class="btn btn-secondary" href="{{ url_for('index') }}">Cancel</a>
+        <button type="submit" class="btn">
+          <i data-lucide="shield-check"></i><span>Save &amp; Audit</span>
+        </button>
+      </div>
+    </form>
+  </section>
+{% endblock %}
+
+{% block scripts %}
+  <script>
+    (() => {
+      const input = document.getElementById("ai-label-input");
+      const status = document.getElementById("ai-scan-status");
+      const form = document.querySelector("section.card form");
+      if (!input || !form) return;
+
+      const allowedCategories = new Set(["snacks", "chips", "biscuits", "beverage", "dairy", "sauce"]);
+
+      const setField = (selector, value) => {
+        const el = form.querySelector(selector);
+        if (el && value !== undefined && value !== null && value !== "") {
+          el.value = value;
+        }
+      };
+
+      input.addEventListener("change", async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+
+        const body = new FormData();
+        body.append("label_image", file);
+
+        input.disabled = true;
+        if (status) status.textContent = "Reading nutrition label with AI...";
+
+        try {
+          const resp = await fetch("{{ url_for('ai_scan_label') }}", {
+            method: "POST",
+            body,
+          });
+          const rawText = await resp.text();
+          let data;
+          try {
+            data = JSON.parse(rawText);
+          } catch {
+            throw new Error("Invalid JSON response from server.");
+          }
+
+          if (!resp.ok || data.success === false || data.error) {
+            throw new Error(data.error || `Request failed (${resp.status})`);
+          }
+
+          setField('input[name="name"]', data.name);
+          setField('input[name="brand"]', data.brand);
+          if (allowedCategories.has(String(data.category || "").toLowerCase())) {
+            setField('select[name="category"]', String(data.category).toLowerCase());
+          }
+          setField('input[name="pack_weight_g"]', data.pack_weight_g);
+          setField('input[name="serving_size_g"]', data.serving_size_g);
+          setField('input[name="protein_100g"]', data.protein_100g);
+          setField('input[name="sugar_100g"]', data.sugar_100g);
+          setField('input[name="sodium_mg_100g"]', data.sodium_mg_100g);
+          setField('input[name="sat_fat_100g"]', data.sat_fat_100g);
+          setField('input[name="trans_fat_100g"]', data.trans_fat_100g);
+          setField('textarea[name="ingredients_text"]', data.ingredients_text);
+
+          if (status) {
+            status.textContent = "Fields autofilled — verify the barcode and numbers, then click Save & Audit.";
+          }
+        } catch (err) {
+          if (status) {
+            status.textContent = `AI scan failed: ${err.message}. You can still enter the label manually.`;
+          }
+        } finally {
+          input.disabled = false;
+          input.value = "";
+        }
+      });
+    })();
+  </script>
+{% endblock %}

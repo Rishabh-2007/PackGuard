@@ -1,0 +1,183 @@
+{% extends "layout.html" %}
+{% block title %}Calendar &amp; Protein — PackGuard{% endblock %}
+{% block content %}
+  <div class="page-head">
+    <div>
+      <h1>Calendar &amp; Protein Tracker</h1>
+      <p class="muted">Viewing logs for <strong>{{ selected_str }}</strong> · Pick any date to review past intake.</p>
+    </div>
+    <div class="head-actions">
+      <a class="btn btn-secondary" href="{{ url_for('calendar_view') }}">Today</a>
+    </div>
+  </div>
+
+  <!-- Protein Goal Status Card -->
+  <section class="card">
+    <div class="row-between">
+      <div>
+        <h2>Daily Protein Target</h2>
+        <p class="muted">{{ profile.weight_kg }} kg × {{ profile.activity_factor }} g/kg = <strong>{{ profile.daily_protein_target_g }}g/day</strong></p>
+      </div>
+      {% if protein_done %}
+        <span class="badge ok">Completed ({{ totals.protein_g }}g / {{ profile.daily_protein_target_g }}g)</span>
+      {% else %}
+        <span class="badge warn">{{ protein_remaining }}g remaining today</span>
+      {% endif %}
+    </div>
+    <div class="bar" style="margin-top: 0.75rem; height: 10px;">
+      <div class="fill {% if protein_done %}ok{% else %}warn{% endif %}" style="width: {{ [protein_pct, 100]|min }}%"></div>
+    </div>
+
+    <form action="{{ url_for('update_profile') }}" method="post" class="row-gap" style="margin-top: 1rem;">
+      <label style="flex: 1; min-width: 140px;">
+        Body Weight (kg)
+        <input type="number" step="0.5" min="20" name="weight_kg" value="{{ profile.weight_kg }}" required>
+      </label>
+      <label style="flex: 1.4; min-width: 200px;">
+        Activity Level
+        <select name="activity_factor">
+          <option value="0.8" {% if profile.activity_factor == 0.8 %}selected{% endif %}>Sedentary (0.8 g/kg)</option>
+          <option value="1.0" {% if profile.activity_factor == 1.0 %}selected{% endif %}>Moderate (1.0 g/kg)</option>
+          <option value="1.2" {% if profile.activity_factor == 1.2 %}selected{% endif %}>Light Fitness (1.2 g/kg)</option>
+          <option value="1.6" {% if profile.activity_factor == 1.6 %}selected{% endif %}>Strength / Athlete (1.6 g/kg)</option>
+        </select>
+      </label>
+      <button type="submit" class="btn btn-secondary" style="align-self: end;">Save Target</button>
+    </form>
+  </section>
+
+  <!-- Calendar + Quick Log Split -->
+  <section class="bento-lower">
+    <div class="card">
+      <div class="card-head">
+        <h2>{{ month_name }}</h2>
+      </div>
+      <div class="cal-grid">
+        <div class="cal-dow">Mon</div><div class="cal-dow">Tue</div><div class="cal-dow">Wed</div>
+        <div class="cal-dow">Thu</div><div class="cal-dow">Fri</div><div class="cal-dow">Sat</div><div class="cal-dow">Sun</div>
+        {% for week in weeks %}
+          {% for day in week %}
+            {% if day == 0 %}
+              <div class="cal-cell empty"></div>
+            {% else %}
+              {% set d_str = "%04d-%02d-%02d"|format(selected.year, selected.month, day) %}
+              <a
+                href="{{ url_for('calendar_view', date=d_str) }}"
+                class="cal-cell {% if d_str == selected_str %}selected{% endif %} {% if d_str in active_dates %}has-log{% endif %}"
+              >{{ day }}</a>
+            {% endif %}
+          {% endfor %}
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Log Food / Protein ({{ selected_str }})</h2>
+      <form action="{{ url_for('log_custom_food') }}" method="post" class="stack">
+        <input type="hidden" name="log_date" value="{{ selected_str }}">
+        <label>Food or Meal Name <input type="text" name="food_name" placeholder="e.g. 2 Boiled Eggs, Dal Chawal, Paneer" required></label>
+        <div class="nut-grid">
+          <label>Protein (g) <input type="number" step="0.1" min="0" name="protein_g" value="0" required></label>
+          <label>Sugar (g) <input type="number" step="0.1" min="0" name="sugar_g" value="0"></label>
+          <label>Sodium (mg) <input type="number" step="1" min="0" name="sodium_mg" value="0"></label>
+          <label>Sat. Fat (g) <input type="number" step="0.1" min="0" name="sat_fat_g" value="0"></label>
+        </div>
+        <button type="submit" class="btn">Add to {{ selected_str }}</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- Selected Day Entries -->
+  <section class="card">
+    <div class="card-head">
+      <h2>All Items Logged on {{ selected_str }}</h2>
+      <span class="muted">Sugar: {{ totals.sugar_g }}g · Sodium: {{ totals.sodium_mg }}mg · Protein: {{ totals.protein_g }}g</span>
+    </div>
+    {% if entries %}
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Item</th>
+              <th>Type</th>
+              <th class="num">Protein</th>
+              <th class="num">Sugar</th>
+              <th class="num">Sodium</th>
+              <th class="num">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for e in entries %}
+              <tr>
+                <td><strong>{{ e.name }}</strong></td>
+                <td><span class="badge">{{ 'Packaged' if e.source == 'pack' else 'Meal' }}</span></td>
+                <td class="num">{{ e.protein_g }}g</td>
+                <td class="num">{{ e.sugar_g }}g</td>
+                <td class="num">{{ e.sodium_mg }}mg</td>
+                <td class="num">
+                  {% if e.source == 'pack' %}
+                    <form action="{{ url_for('delete_pack_log', log_id=e.log_id) }}" method="post">
+                      <button type="submit" class="btn btn-secondary btn-sm">Delete</button>
+                    </form>
+                  {% else %}
+                    <form action="{{ url_for('delete_meal_log', log_id=e.log_id) }}" method="post">
+                      <button type="submit" class="btn btn-secondary btn-sm">Delete</button>
+                    </form>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="muted">No meals or packaged items logged for {{ selected_str }}.</p>
+    {% endif %}
+  </section>
+
+  <!-- 7-Day Trend Chart -->
+  <section class="card">
+    <div class="card-head">
+      <h2>7-Day Trend (Ending {{ selected_str }})</h2>
+      <span class="muted">Target line: {{ profile.daily_protein_target_g }}g protein</span>
+    </div>
+    <div style="position: relative; height: 260px;">
+      <canvas id="trendChart"></canvas>
+    </div>
+  </section>
+{% endblock %}
+
+{% block scripts %}
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script>
+    const ctx = document.getElementById("trendChart");
+    if (ctx) {
+      const target = {{ profile.daily_protein_target_g }};
+      const labels = {{ trend_labels | tojson }};
+      new Chart(ctx, {
+        type: "bar",
+        data: {
+          labels,
+          datasets: [
+            { label: "Protein (g)", data: {{ trend_protein | tojson }}, backgroundColor: "#0d9488", borderRadius: 6 },
+            { label: "Sugar (g)", data: {{ trend_sugar | tojson }}, backgroundColor: "#f59e0b", borderRadius: 6 },
+            {
+              type: "line",
+              label: "Protein Target (g)",
+              data: labels.map(() => target),
+              borderColor: "#0f172a",
+              borderDash: [6, 6],
+              pointRadius: 0,
+              fill: false
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: { y: { beginAtZero: true } }
+        }
+      });
+    }
+  </script>
+{% endblock %}

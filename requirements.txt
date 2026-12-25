@@ -1,0 +1,9 @@
+Flask==3.1.3
+Werkzeug==3.1.9
+blinker==1.9.0
+groq
+google-genai
+python-dotenv
+gunicorn
+requests
+Pillow

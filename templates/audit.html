@@ -1,0 +1,126 @@
+{% extends "layout.html" %}
+{% block title %}{{ product.name }} — PackGuard Audit{% endblock %}
+{% block content %}
+  <div class="audit-layout">
+    <div class="stack" style="margin-top: 0;">
+      <section class="card">
+        <div class="row-between">
+          <div>
+            <h1>{{ product.name }}</h1>
+            <p class="muted">{{ product.brand }} · Barcode: {{ product.barcode }} · Category: {{ product.category }}</p>
+          </div>
+          <span class="badge {% if verdict.status == 'Exceeds WHO Thresholds' %}danger{% elif verdict.status == 'Moderate / Watch Portion' %}warn{% else %}ok{% endif %}">
+            {{ verdict.status }}
+          </span>
+        </div>
+
+        {% if verdict.reasons %}
+          <ul class="list" style="margin-top: 0.75rem;">
+            {% for reason in verdict.reasons %}
+              <li><strong>Flag:</strong> {{ reason }}</li>
+            {% endfor %}
+          </ul>
+        {% endif %}
+
+        {% if verdict.flagged_aliases %}
+          <div style="margin-top: 0.75rem;">
+            <h3>Ingredient Alias Matches</h3>
+            <div class="row-gap" style="flex-wrap: wrap;">
+              {% for alias in verdict.flagged_aliases %}
+                <span class="badge {{ alias.severity }}">{{ alias.alias_term }} ({{ alias.group_name }})</span>
+              {% endfor %}
+            </div>
+          </div>
+        {% endif %}
+
+        <div class="nut-grid" style="margin-top: 1rem;">
+          <div><strong>Protein / 100g:</strong> {{ product.protein_100g }}g</div>
+          <div><strong>Calories / 100g:</strong> {{ product.calories_100g }} kcal</div>
+          <div><strong>Sugar / 100g:</strong> {{ product.sugar_100g }}g</div>
+          <div><strong>Sodium / 100g:</strong> {{ product.sodium_mg_100g }}mg</div>
+          <div><strong>Sat. Fat / 100g:</strong> {{ product.sat_fat_100g }}g</div>
+          <div><strong>Trans Fat / 100g:</strong> {{ product.trans_fat_100g }}g</div>
+        </div>
+
+        {% if product.ingredients_text %}
+          <p class="muted" style="margin-top: 0.75rem;"><strong>Ingredients:</strong> {{ product.ingredients_text }}</p>
+        {% endif %}
+      </section>
+
+      <section class="card" data-ai-swaps-panel>
+        <div class="row-between" style="flex-wrap: wrap; gap: 0.75rem;">
+          <h2>Healthier Swaps in This Space</h2>
+          <button
+            type="button"
+            class="btn btn-secondary"
+            data-ai-swaps-button
+            data-barcode="{{ product.barcode }}"
+          >Get Smarter Swaps</button>
+        </div>
+        <p class="muted" role="status" aria-live="polite" data-ai-swaps-status></p>
+        <ul class="list" data-ai-swaps-results></ul>
+        <ul class="list">
+          {% for swap in swaps %}
+            <li class="row-between">
+              <div>
+                <strong>{{ swap.swap_name }}</strong>
+                <div class="muted">{{ swap.reason }}</div>
+              </div>
+              <span class="muted">{{ swap.sugar_100g }}g sugar · {{ swap.sodium_mg_100g }}mg Na / 100g</span>
+            </li>
+          {% endfor %}
+        </ul>
+      </section>
+    </div>
+
+    <section class="card sticky-card">
+      <h2>Log Portion &amp; Track Open-Pack Decay</h2>
+      <form action="{{ url_for('log_intake') }}" method="post" class="stack">
+        <input type="hidden" name="product_id" value="{{ product.id }}">
+        <input type="hidden" name="barcode" value="{{ product.barcode }}">
+
+        <label for="portion-slider" style="display: block; line-height: 1.4;">
+          Portion Eaten Today:
+          <strong id="portion-grams-label">{{ product.serving_size_g }}g</strong>
+          (<span id="portion-pct-label">0%</span> of {{ product.pack_weight_g }}g pack)
+        </label>
+        <input
+          id="portion-slider"
+          name="grams_consumed"
+          type="range"
+          min="1"
+          max="{{ product.pack_weight_g }}"
+          step="5"
+          value="{{ product.serving_size_g if product.serving_size_g <= product.pack_weight_g else product.pack_weight_g }}"
+          data-pack-weight="{{ product.pack_weight_g }}"
+        >
+
+        <label class="checkbox-row">
+          <input type="checkbox" id="store-remaining" name="store_remaining" value="1">
+          <span>Also store remaining portion in pantry as <strong>opened today</strong> (applies PAO decay)</span>
+        </label>
+
+        <div id="pantry-fields" class="row-gap" style="display: none; flex-wrap: wrap;">
+          <label>
+            Storage
+            <select name="storage_zone">
+              <option value="pantry">Pantry</option>
+              <option value="fridge">Fridge</option>
+            </select>
+          </label>
+          <label>
+            Printed Expiry
+            <input type="date" name="printed_expiry" value="{{ default_expiry }}">
+          </label>
+        </div>
+
+        <button type="submit" class="btn">Log Intake</button>
+      </form>
+    </section>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+  <script src="{{ url_for('static', filename='js/scanner.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/ai-swaps.js') }}"></script>
+{% endblock %}

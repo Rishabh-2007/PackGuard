@@ -1,0 +1,55 @@
+{% extends "layout.html" %}
+{% block title %}Healthy Swaps — PackGuard{% endblock %}
+{% block content %}
+  {% if recent_product %}
+    <section class="card" data-ai-swaps-panel style="margin-bottom: 1rem;">
+      <div class="row-between" style="flex-wrap: wrap; gap: 0.75rem;">
+        <div>
+          <h2>Swaps for Your Latest Scan</h2>
+          <p class="muted">{{ recent_product.name }} · {{ recent_product.category }}</p>
+        </div>
+        <button
+          type="button"
+          class="btn btn-secondary"
+          data-ai-swaps-button
+          data-barcode="{{ recent_product.barcode }}"
+        >Get Smarter Swaps</button>
+      </div>
+      <p class="muted" role="status" aria-live="polite" data-ai-swaps-status></p>
+      <ul class="list" data-ai-swaps-results></ul>
+    </section>
+  {% else %}
+    <section class="card" style="margin-bottom: 1rem;">
+      <h2>Swaps for Your Latest Scan</h2>
+      <p class="muted">Scan a product or open its audit page to get product-specific swaps here.</p>
+    </section>
+  {% endif %}
+
+  <section class="card">
+    <h1>Reference Swaps by Category</h1>
+    <p class="muted">Lower-sodium or whole-food alternatives seeded in SQLite for quick comparison.</p>
+    <label for="swap-category-filter" style="display: block; margin-top: 0.75rem;">Filter category</label>
+    <select id="swap-category-filter">
+      <option value="">All categories</option>
+      {% for category in categories %}
+        <option value="{{ category|lower }}">{{ category|capitalize }}</option>
+      {% endfor %}
+    </select>
+    <ul class="list" style="margin-top: 0.75rem;">
+      {% for swap in swaps %}
+        <li class="row-between" data-swap-category="{{ swap.bad_category|lower }}" style="flex-wrap: wrap; gap: 0.5rem;">
+          <div>
+            <span class="badge">{{ swap.bad_category }}</span>
+            <strong>{{ swap.swap_name }}</strong>
+            <div class="muted">{{ swap.reason }}</div>
+          </div>
+          <span class="muted">{{ swap.sugar_100g }}g sugar · {{ swap.sodium_mg_100g }}mg Na / 100g</span>
+        </li>
+      {% endfor %}
+    </ul>
+  </section>
+{% endblock %}
+
+{% block scripts %}
+  <script src="{{ url_for('static', filename='js/ai-swaps.js') }}"></script>
+{% endblock %}
