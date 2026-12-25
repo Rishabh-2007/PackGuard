@@ -10,7 +10,7 @@ Video Demo: <!-- Add your YouTube demo URL here -->
 | Name | Rishabh Upadhyay|
 | GitHub | Rishabh-2007 |
 | edX | Rishabh_107 |
-| Location | Mumbai,India |
+| Location | Mumbai, India |
 | Date | 25 December 2026 |
 
 ## Description
