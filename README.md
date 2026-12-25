@@ -11,7 +11,7 @@ Video Demo: <!-- Add your YouTube demo URL here -->
 | GitHub | Rishabh-2007 |
 | edX | Rishabh_107 |
 | Location | Mumbai, India |
-| Date | 25 December 2026 |
+| Date | 26 December 2026 |
 
 ## Description
 
