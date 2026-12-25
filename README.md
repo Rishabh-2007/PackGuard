@@ -322,4 +322,4 @@ PackGuard brings packaged-food label screening, nutrition logging, and pantry ex
 
 PackGuard is the CS50x Final Project by Rishabh Upadhyay.
 
-“This was CS50!”
+“This was CS50x!”
