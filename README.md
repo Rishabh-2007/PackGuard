@@ -6,12 +6,12 @@ Video Demo: <!-- Add your YouTube demo URL here -->
 
 | Field | Details |
 |---|---|
-| Project | |
-| Name | |
-| GitHub | |
-| edX | |
-| Location | |
-| Date | |
+| Project | PackGuard |
+| Name | Rishabh Upadhyay|
+| GitHub | Rishabh-2007 |
+| edX | Rishabh_107 |
+| Location | Mumbai,India |
+| Date | 25 December 2026 |
 
 ## Description
 
